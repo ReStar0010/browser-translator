@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>氛圍翻譯 · 設定</title>
+    <style>
+      :root {
+        --bg: #1e1f22;
+        --card: #26272b;
+        --line: rgba(255, 255, 255, 0.09);
+        --text: #ececec;
+        --muted: rgba(236, 236, 236, 0.55);
+        --accent: #7aa2f7;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial,
+          'PingFang TC', 'Microsoft JhengHei', sans-serif;
+        line-height: 1.6;
+      }
+      main { max-width: 640px; margin: 0 auto; padding: 32px 24px 64px; }
+      h1 { font-size: 20px; margin: 0 0 2px; }
+      .ver { font-size: 12px; color: var(--muted); font-weight: 400; }
+      .sub { color: var(--muted); margin: 0 0 20px; font-size: 13px; }
+      .badge {
+        display: inline-block; font-size: 12px; padding: 4px 10px; border-radius: 6px;
+        margin-bottom: 24px; border: 1px solid var(--line);
+      }
+      .badge.ok { color: #9ece6a; border-color: rgba(158, 206, 106, 0.4); }
+      .badge.warn { color: #e0af68; border-color: rgba(224, 175, 104, 0.4); }
+      .badge.err { color: #f7768e; border-color: rgba(247, 118, 142, 0.4); }
+      label { display: block; margin: 0 0 18px; font-size: 13px; }
+      label.check { display: flex; align-items: center; gap: 8px; }
+      label.block > span { display: block; margin-bottom: 6px; }
+      select, input[type='text'], input[type='number'], textarea {
+        width: 100%; background: var(--card); color: var(--text);
+        border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+        font: inherit; font-size: 13px;
+      }
+      input[type='checkbox'] { width: 16px; height: 16px; }
+      textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
+      small { color: var(--muted); font-size: 11px; }
+      code { background: var(--card); padding: 1px 5px; border-radius: 4px; }
+      .ollama-only { } /* shown/hidden from JS based on backend */
+      .row { display: flex; align-items: center; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
+      button {
+        background: var(--card); color: var(--text); border: 1px solid var(--line);
+        border-radius: 8px; padding: 8px 14px; font: inherit; font-size: 13px; cursor: pointer;
+      }
+      button:hover { border-color: var(--accent); }
+      #testResult { font-size: 13px; }
+      #testResult.ok { color: #9ece6a; }
+      #testResult.err { color: #f7768e; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>氛圍翻譯 <span class="ver"></span></h1>
+      <p class="sub">反白網頁文字即時串流翻譯。Chrome 用內建 Gemini Nano；Arc／Edge／Brave 用本機 Ollama。</p>
+      <div class="badge" id="badge">偵測中…</div>
+
+      <label class="block">翻譯後端
+        <select id="backend"></select>
+      </label>
+
+      <label class="block ollama-only">Ollama 端點
+        <input id="ollamaEndpoint" type="text" placeholder="http://127.0.0.1:11434/v1/chat/completions" />
+      </label>
+
+      <label class="block ollama-only">Ollama 模型
+        <input id="ollamaModel" type="text" placeholder="qwen2.5:3b" />
+        <small>需先 <code>OLLAMA_ORIGINS='chrome-extension://*' ollama serve</code>，否則會被 CORS 擋下。</small>
+      </label>
+
+      <label class="block">目標語言
+        <select id="targetLang"></select>
+      </label>
+
+      <label class="block">Temperature（0–1，越低越穩定）
+        <input id="temperature" type="number" step="0.1" min="0" max="1" />
+      </label>
+
+      <label class="check"><input id="autoTranslate" type="checkbox" /> 反白即自動翻譯</label>
+
+      <label class="block">系統提示（System Prompt）
+        <textarea id="systemPrompt" rows="11"></textarea>
+        <small>可用變數：<code>${target}</code>（目標語言）。留空＝使用預設。</small>
+      </label>
+
+      <div class="row">
+        <button id="reset" type="button">還原預設 Prompt</button>
+        <button id="test" type="button">測試翻譯</button>
+        <span id="testResult"></span>
+      </div>
+    </main>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

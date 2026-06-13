@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "氛圍翻譯 Vibe Translate",
+  "version": "0.1.0",
+  "description": "反白網頁文字，用 Chrome 內建 Gemini Nano 串流翻成繁體中文。完全離線、零 API 費用、專有名詞保留英文。",
+  "permissions": ["storage", "unlimitedStorage", "contextMenus"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["src/content/content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "options_page": "src/options/options.html",
+  "action": {
+    "default_title": "氛圍翻譯設定"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

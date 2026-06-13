@@ -1,0 +1,16 @@
+{
+  "name": "browser-translator",
+  "version": "0.1.0",
+  "description": "Highlight-to-translate browser extension — Gemini Nano on Chrome, local Ollama on Arc/Edge/Brave.",
+  "license": "MIT",
+  "private": false,
+  "scripts": {
+    "test": "node test/e2e.cjs && node test/ollama.cjs && node test/hang.cjs",
+    "test:e2e": "node test/e2e.cjs",
+    "test:ollama": "node test/ollama.cjs",
+    "test:hang": "node test/hang.cjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}
