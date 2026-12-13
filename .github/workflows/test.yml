@@ -1,0 +1,19 @@
+name: Browser tests
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  chromium:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.56.1-noble
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install Playwright for the container's Chromium version
+        run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
+      - name: Test the extension in Chromium
+        run: xvfb-run -a npm test
