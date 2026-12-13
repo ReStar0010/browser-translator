@@ -3,6 +3,7 @@
  * it, and asserts the panel streams the server's tokens. Run: node test/ollama.cjs
  */
 'use strict';
+const assert = require('node:assert/strict');
 const path = require('path');
 const http = require('http');
 const os = require('os');
@@ -11,7 +12,12 @@ const { chromium } = require('./_pw.cjs');
 
 const EXT = path.resolve(__dirname, '..');
 const PARA = 'The TrustZone architecture enables a trusted execution environment for secure code.';
-const TOKENS = ['信任區', '架構', '提供', '安全執行環境', '。'];
+// Multiple paragraphs and a distinct ending expose partial copies and lost line breaks.
+const TOKENS = [
+  'TrustZone 架構將系統分成安全世界與一般世界，讓敏感程式和資料在隔離的環境中執行。\n\n',
+  '一般世界的程式透過受控介面提出請求，由安全世界驗證後再處理。此架構可保護金鑰、身分驗證資料與開機流程。\n\n',
+  '兩個世界仍需明確管理共享記憶體，並檢查每一筆跨界請求的來源與參數。譯文結尾：隔離邊界必須保持完整。',
+];
 const EXPECTED = TOKENS.join('');
 let exit = 0;
 const ok = (m) => console.log('  ✓ ' + m);
@@ -106,6 +112,7 @@ async function waitCache(sw, pred, ms = 3000) {
     ok('extension pointed at fake Ollama, backend=ollama');
 
     const page = ctx.pages()[0] || (await ctx.newPage());
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(pageUrl).origin });
     await page.goto(pageUrl, { waitUntil: 'load' });
     await page.waitForTimeout(600);
 
@@ -122,6 +129,16 @@ async function waitCache(sw, pred, ms = 3000) {
     const got = await settle(page, EXPECTED);
     if (got === EXPECTED) ok('panel streamed Ollama tokens: "' + got + '"');
     else bad('panel text: ' + JSON.stringify(got));
+
+    // Seed the real clipboard so a skipped write cannot pass with stale text.
+    await page.bringToFront();
+    await page.evaluate(() => navigator.clipboard.writeText('Clipboard before copying'));
+    const copy = page.getByTitle('複製譯文', { exact: true });
+    await copy.click();
+    await page.getByText('已複製', { exact: true }).waitFor({ timeout: 3000 });
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    assert.strictEqual(copied, EXPECTED, 'Chromium clipboard must contain the full translation');
+    ok('Chromium clipboard contains the full Ollama translation');
 
     const cache = await waitCache(sw, (c) => Object.values(c).some((e) => e.s === PARA && e.t === EXPECTED));
     if (Object.values(cache).some((e) => e.s === PARA && e.t === EXPECTED)) ok('Ollama translation cached');
@@ -143,7 +160,7 @@ async function waitCache(sw, pred, ms = 3000) {
     if (/Ollama\s*✓/.test(badge)) ok('options badge: ' + badge);
     else bad('badge unexpected: ' + JSON.stringify(badge));
   } catch (e) {
-    bad('exception: ' + String((e && e.message) || e).split('\n')[0]);
+    bad('exception: ' + String((e && e.message) || e));
   } finally {
     if (ctx) await ctx.close().catch(() => {});
     ollama.close();
