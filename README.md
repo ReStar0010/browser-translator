@@ -115,17 +115,34 @@ contract.
 
 ## Testing
 
-Playwright loads the unpacked extension into Chromium and drives real selections.
-Gemini Nano can't run headless, so a dev-only `__vibeMock` storage flag provides a
-deterministic stream to exercise the full pipeline; the Ollama suite verifies the
-real fetch/stream path against a fake OpenAI-compatible server.
+From the repository root, use Node.js and npm to install Playwright and its
+Chromium build. The tests open a visible Chromium window and load the unpacked
+extension automatically. They use local test fixtures for both backends.
 
 ```bash
-npm install            # installs Playwright (or set PLAYWRIGHT_PKG)
-npm run test:e2e       # selection → streaming panel → cache (Nano pipeline, mocked)
-npm run test:ollama    # Ollama backend end-to-end (fake server)
-npm run test:hang      # a stalled model surfaces an error, never hangs
+npm install
+npx playwright install chromium
+npm test
 ```
+
+On Linux, use `npx playwright install --with-deps chromium` to install Chromium
+with its system dependencies. On a machine without a graphical session, install
+Xvfb and xauth and run `xvfb-run -a npm test`, as the PR workflow does.
+
+- `npm run test:e2e` covers selection, translation streaming, and caching with a
+  mock Gemini Nano stream.
+- `npm run test:ollama` covers streaming from a local test server and checks the
+  real Chromium clipboard. It waits for the full translation, clicks **複製**,
+  waits for **已複製**, and compares the clipboard text to the entire expected
+  translation, including paragraph breaks and the final sentence. A successful
+  clipboard check prints `Chromium clipboard contains the full Ollama translation`.
+- `npm run test:hang` checks that a stalled model surfaces an error.
+
+To check copying manually, load the extension unpacked and configure a working
+backend. On a regular web page, select a long passage and wait for the translation
+to finish. Click **複製**, wait for **已複製**, and paste into a plain-text editor.
+Compare the pasted text with the entire translation in the panel, scrolling
+through the panel if needed. Check the punctuation, line breaks, and ending.
 
 ## Limitations
 
@@ -249,16 +266,29 @@ OpenAI 相容的 `/v1/chat/completions` 端點，使用同一套串流介面。
 
 ## 測試
 
-Playwright 把未封裝擴充載入 Chromium 並驅動真實的反白。Gemini Nano 無法在無頭環境
-執行，因此用一個僅供開發的 `__vibeMock` 旗標提供確定性串流來跑完整管線；Ollama 測試
-則用一個假的 OpenAI 相容伺服器驗證真正的 fetch／串流路徑。
+在專案根目錄使用 Node.js 和 npm 安裝 Playwright 及其 Chromium。測試會開啟
+有視窗的 Chromium 並自動載入未封裝擴充套件，兩種翻譯後端都使用本機測試資料。
 
 ```bash
-npm install            # 安裝 Playwright（或設定 PLAYWRIGHT_PKG）
-npm run test:e2e       # 選取 → 串流視窗 → 快取（Nano 管線，mock）
-npm run test:ollama    # Ollama 後端端到端（假伺服器）
-npm run test:hang      # 模型卡住時顯示錯誤，不會無限等待
+npm install
+npx playwright install chromium
+npm test
 ```
+
+在 Linux 上，可用 `npx playwright install --with-deps chromium` 一併安裝 Chromium
+和系統依賴。沒有圖形介面時，先安裝 Xvfb 和 xauth，再比照 PR 工作流程執行
+`xvfb-run -a npm test`。
+
+- `npm run test:e2e` 使用模擬的 Gemini Nano 串流，驗證反白、串流顯示與快取。
+- `npm run test:ollama` 使用本機測試伺服器驗證串流與 Chromium 的真實剪貼簿。
+  測試會等待完整譯文顯示，點擊 **複製**，等按鈕顯示 **已複製**，再逐字比對
+  剪貼簿文字和預期譯文，包括段落換行與最後一句。剪貼簿驗證通過時會輸出
+  `Chromium clipboard contains the full Ollama translation`。
+- `npm run test:hang` 驗證模型卡住時會顯示錯誤。
+
+手動驗證時，先載入未封裝擴充套件並設定可用的翻譯後端。在一般網頁反白一段較長的
+文字，等翻譯完成後點擊 **複製**。看到 **已複製** 後，貼到純文字編輯器，與面板裡的
+完整譯文比對。必要時捲動面板，確認標點、換行與結尾完全一致。
 
 ## 限制
 
