@@ -124,6 +124,73 @@ async function waitCache(sw, pred, ms = 3000) {
     await page.screenshot({ path: path.join(OUT, 'screenshot-panel.png') });
     ok('saved screenshot-panel.png');
 
+    // Stub the clipboard in the actual content script's isolated world.
+    const cdp = await ctx.newCDPSession(page);
+    try {
+      const isolated = [];
+      cdp.on('Runtime.executionContextCreated', ({ context }) => {
+        if (context.auxData?.type === 'isolated') isolated.push(context.id);
+      });
+      await cdp.send('Runtime.enable');
+      let contentContext;
+      for (const contextId of isolated) {
+        const { result } = await cdp.send('Runtime.evaluate', {
+          contextId, expression: 'window.__vibeTranslateInjected === true',
+        });
+        if (result.value === true) {
+          contentContext = contextId;
+          break;
+        }
+      }
+      if (contentContext === undefined) throw new Error('Vibe Translate content script context missing');
+      const inContent = async (expression) => {
+        const { result, exceptionDetails } = await cdp.send('Runtime.evaluate', {
+          contextId: contentContext, expression, returnByValue: true,
+        });
+        if (exceptionDetails) throw new Error(result.description || exceptionDetails.text);
+        return result.value;
+      };
+      await inContent(`
+        window.clipboardWrites = [];
+        Object.defineProperty(navigator, 'clipboard', {
+          value: {
+            writeText(text) {
+              window.clipboardWrites.push(text);
+              return new Promise((resolve, reject) => {
+                window.finishClipboardWrite = (deny) => {
+                  if (deny) reject(new DOMException('Permission denied', 'NotAllowedError'));
+                  else resolve();
+                };
+              });
+            },
+          },
+        });
+      `);
+      const copy = page.locator('.vibe-copy');
+      await copy.click();
+      const pendingCopy = await copy.textContent();
+      if (pendingCopy === '複製中…') ok('copy shows a pending state while the write is unresolved');
+      else bad('REGRESSION: copy must wait for clipboard write success before showing 已複製. Pending label: ' + JSON.stringify(pendingCopy));
+      await inContent('window.finishClipboardWrite(false)');
+      await page.getByText('已複製', { exact: true }).waitFor({ timeout: 3000 });
+      ok('copy confirms a successful clipboard write');
+      await page.getByText('複製', { exact: true }).waitFor({ timeout: 3000 });
+
+      await copy.click();
+      await inContent('window.finishClipboardWrite(true)');
+      await page.getByText('複製失敗，點此重試', { exact: true }).waitFor({ timeout: 3000 });
+      ok('permission denial displays a retryable error');
+
+      await copy.click();
+      await inContent('window.finishClipboardWrite(false)');
+      await page.getByText('已複製', { exact: true }).waitFor({ timeout: 3000 });
+      const writes = await inContent('window.clipboardWrites');
+      if (writes.length === 3 && writes.every((text) => text === FULL_FAKE)) ok('retry succeeds and each attempt writes the full translation');
+      else bad('clipboard writes: ' + JSON.stringify(writes));
+    } finally {
+      await cdp.detach();
+    }
+
     // ── 2) Cache persisted the full entry (after the debounced flush) ──
     const c1 = await waitCache(sw, (c) => Object.values(c).some((e) => e.s === PARA));
     if (Object.values(c1).some((e) => e.s === PARA && e.t === FULL_FAKE)) ok('full translation persisted to cache');

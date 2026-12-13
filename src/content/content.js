@@ -136,14 +136,24 @@
       root.style.display = 'none';
     });
     const copyBtn = q('.vibe-copy');
-    copyBtn.addEventListener('click', () => {
+    let copying = false;
+    let copyResetTimer;
+    copyBtn.addEventListener('click', async () => {
+      if (copying) return;
+      clearTimeout(copyResetTimer);
+      copying = true;
+      copyBtn.textContent = '複製中…';
       try {
-        navigator.clipboard.writeText(panel.transEl.textContent || '');
+        await navigator.clipboard.writeText(panel.transEl.textContent || '');
         copyBtn.textContent = '已複製';
-        setTimeout(() => {
+        copyResetTimer = setTimeout(() => {
           copyBtn.textContent = '複製';
         }, 1200);
-      } catch (e) {}
+      } catch (e) {
+        copyBtn.textContent = '複製失敗，點此重試';
+      } finally {
+        copying = false;
+      }
     });
 
     makeDraggable(q('.vibe-header'), q('.vibe-tools'));
